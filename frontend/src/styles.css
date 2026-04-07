@@ -29,6 +29,15 @@ textarea {
   box-sizing: border-box;
 }
 
+.row input {
+  flex: 1;
+  border-radius: 8px;
+  border: 1px solid #3d4b81;
+  background: #0e1530;
+  color: #f5f7ff;
+  padding: 8px 10px;
+}
+
 .row {
   margin-top: 10px;
   display: flex;

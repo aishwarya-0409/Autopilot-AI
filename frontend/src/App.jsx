@@ -3,28 +3,66 @@ import { useEffect, useState } from "react";
 const API_BASE = "http://localhost:8000/api/v1";
 
 export default function App() {
+  const [email, setEmail] = useState("demo@autopilot.ai");
+  const [password, setPassword] = useState("password123");
+  const [token, setToken] = useState(localStorage.getItem("token") || "");
   const [instruction, setInstruction] = useState("");
   const [parsed, setParsed] = useState(null);
   const [workflows, setWorkflows] = useState([]);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(false);
 
+  function authHeaders() {
+    return {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
   async function fetchWorkflows() {
-    const res = await fetch(`${API_BASE}/workflows`);
+    if (!token) return;
+    const res = await fetch(`${API_BASE}/workflows`, { headers: authHeaders() });
     const data = await res.json();
-    setWorkflows(data);
+    setWorkflows(Array.isArray(data) ? data : []);
   }
 
   async function fetchLogs() {
-    const res = await fetch(`${API_BASE}/logs`);
+    if (!token) return;
+    const res = await fetch(`${API_BASE}/logs`, { headers: authHeaders() });
     const data = await res.json();
-    setLogs(data);
+    setLogs(Array.isArray(data) ? data : []);
   }
 
   useEffect(() => {
     fetchWorkflows();
     fetchLogs();
-  }, []);
+  }, [token]);
+
+  async function register() {
+    const res = await fetch(`${API_BASE}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (data.access_token) {
+      setToken(data.access_token);
+      localStorage.setItem("token", data.access_token);
+    }
+  }
+
+  async function login() {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (data.access_token) {
+      setToken(data.access_token);
+      localStorage.setItem("token", data.access_token);
+    }
+  }
 
   async function parseIntent() {
     if (!instruction.trim()) return;
@@ -55,7 +93,7 @@ export default function App() {
     };
     await fetch(`${API_BASE}/workflows`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     setParsed(null);
@@ -64,7 +102,7 @@ export default function App() {
   }
 
   async function runWorkflow(workflowId) {
-    await fetch(`${API_BASE}/workflows/${workflowId}/run`, { method: "POST" });
+    await fetch(`${API_BASE}/workflows/${workflowId}/run`, { method: "POST", headers: authHeaders() });
     fetchLogs();
   }
 
@@ -72,6 +110,26 @@ export default function App() {
     <div className="container">
       <h1>AutoPilot AI</h1>
       <p>Natural language to autonomous workflow execution.</p>
+
+      <section className="card">
+        <h2>Authentication</h2>
+        <div className="row">
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" />
+          <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" type="password" />
+        </div>
+        <div className="row">
+          <button onClick={register}>Register</button>
+          <button onClick={login}>Login</button>
+          <button
+            onClick={() => {
+              setToken("");
+              localStorage.removeItem("token");
+            }}
+          >
+            Logout
+          </button>
+        </div>
+      </section>
 
       <section className="card">
         <h2>Create Workflow</h2>
@@ -85,7 +143,7 @@ export default function App() {
           <button onClick={parseIntent} disabled={loading}>
             Parse Intent
           </button>
-          <button onClick={createWorkflowFromParsed} disabled={!parsed}>
+          <button onClick={createWorkflowFromParsed} disabled={!parsed || !token}>
             Save Workflow
           </button>
         </div>

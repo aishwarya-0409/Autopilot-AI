@@ -1,17 +1,27 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 
 class ParseIntentRequest(BaseModel):
     instruction: str = Field(min_length=3)
 
 
+class TriggerSpec(BaseModel):
+    type: str
+    time_utc: str
+
+
+class ActionSpec(BaseModel):
+    type: str
+    payload: dict = Field(default_factory=dict)
+
+
 class WorkflowSpec(BaseModel):
     name: str
-    trigger: dict
-    action: dict
+    trigger: TriggerSpec
+    action: ActionSpec
 
 
 class ParseIntentResponse(BaseModel):
@@ -30,6 +40,7 @@ class WorkflowCreate(BaseModel):
 
 class WorkflowRead(BaseModel):
     id: UUID
+    owner_id: UUID
     name: str
     instruction: str
     schedule_type: str
@@ -54,3 +65,18 @@ class ExecutionLogRead(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
